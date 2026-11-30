@@ -41,4 +41,4 @@ fn main() -> i32 {
 }
 
 
-pub fn yield_() -> isize { sys_yield() }
+pub fn yield_() -> isize { syscall::sys_yield() }
