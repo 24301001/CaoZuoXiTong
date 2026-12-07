@@ -47,7 +47,7 @@ pub fn trap_handler(cx: &mut TrapContext) -> &mut TrapContext {
                 [cx.x[10], cx.x[11], cx.x[12]]
             ) as usize;
         }
-        Trap::Exception(Exception::StoreFault)
+        Trap::Exception(Exception::StoreFault)|
         Trap::Exception(Exception::StorePageFault) => {
             println!("[kernel] PageFault in application, bad addr = {:#x}, bad instruction = {:#x}, core dumped.", stval, cx.sepc);
             // println!("[kernel] PageFault in application, core dumped.");

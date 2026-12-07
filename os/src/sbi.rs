@@ -1,7 +1,7 @@
 #![allow(unused)]
 
 use core::arch::asm;
-use crate::sbi::set_timer;
+// use crate::sbi::set_timer;
 use crate::config::CLOCK_FREQ;
 
 const SBI_SET_TIMER: usize = 0;
@@ -45,7 +45,6 @@ pub fn shutdown() -> ! {
     panic!("It should shutdown!");
 }
 
-
-pub fn set_next_trigger() {
-    set_timer(get_time() + CLOCK_FREQ / TICKS_PER_SEC);
+pub fn set_timer(timer: usize) {
+    sbi_call(SBI_SET_TIMER, timer, 0, 0);
 }
