@@ -7,6 +7,7 @@ use core::arch::global_asm;
 #[macro_use]
 extern crate bitflags;
 extern crate alloc;
+#[macro_use]
 mod console;
 mod lang_items;
 mod sbi;
@@ -19,9 +20,11 @@ mod timer;
 mod mm;
 mod sync;
 
+
+
 global_asm!(include_str!("entry.asm"));
 global_asm!(include_str!("link_app.S"));
-mm::init();
+
 
 
 fn clear_bss() {
@@ -38,6 +41,7 @@ fn clear_bss() {
 pub fn rust_main() -> ! {
     clear_bss();
     println!("[kernel] Hello, world!");
+    mm::init();
     trap::init();
     trap::enable_timer_interrupt();
     timer::set_next_trigger();
