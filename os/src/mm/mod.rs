@@ -6,7 +6,7 @@ mod memory_set;
 
 use page_table::{PageTable, PTEFlags};
 pub use frame_allocator::{FrameTracker, frame_alloc};
-pub use page_table::{PageTableEntry};
+pub use page_table::{PageTableEntry, translated_byte_buffer};
 pub use memory_set::{MemorySet, KERNEL_SPACE, MapPermission};
 pub use memory_set::remap_test;
 use address::{VPNRange, StepByOne};
