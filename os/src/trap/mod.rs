@@ -1,19 +1,23 @@
-use core::arch::global_asm;
+
+use core::arch::{asm, global_asm};
+
 use riscv::register::{
     mtvec::TrapMode,
     stvec,
-    scause::{self, Trap, Exception,Interrupt},
+    scause::{self, Trap, Exception, Interrupt},
     stval,
     sie,
 };
 
 use crate::syscall::syscall;
-// use crate::task::exit_current_and_run_next;
 use crate::task::{
+    current_user_token,
+    current_trap_cx,
     exit_current_and_run_next,
     suspend_current_and_run_next,
 };
 use crate::timer::set_next_trigger;
+use crate::config::{TRAP_CONTEXT, TRAMPOLINE};
 
 mod context;
 pub use context::TrapContext;
@@ -21,42 +25,45 @@ pub use context::TrapContext;
 global_asm!(include_str!("trap.S"));
 
 pub fn init() {
-    unsafe extern "C" {
-        fn __alltraps();
-    }
+    set_kernel_trap_entry();
+}
+
+fn set_kernel_trap_entry() {
     unsafe {
-        stvec::write(__alltraps as *const () as usize, TrapMode::Direct);
+        stvec::write(trap_from_kernel as *const () as usize, TrapMode::Direct);
+    }
+}
+
+fn set_user_trap_entry() {
+    unsafe {
+        stvec::write(TRAMPOLINE as *const () as usize, TrapMode::Direct);
     }
 }
 
 pub fn enable_timer_interrupt() {
-    unsafe { sie::set_stimer(); }
+    unsafe {
+        sie::set_stimer();
+    }
 }
 
-
 #[unsafe(no_mangle)]
-pub fn trap_handler(cx: &mut TrapContext) -> &mut TrapContext {
+pub fn trap_handler() -> ! {
+    set_kernel_trap_entry();
+    let cx = current_trap_cx();
     let scause = scause::read();
     let stval = stval::read();
-
     match scause.cause() {
         Trap::Exception(Exception::UserEnvCall) => {
             cx.sepc += 4;
-            cx.x[10] = syscall(
-                cx.x[17],
-                [cx.x[10], cx.x[11], cx.x[12]]
-            ) as usize;
+            cx.x[10] = syscall(cx.x[17], [cx.x[10], cx.x[11], cx.x[12]]) as usize;
         }
-        Trap::Exception(Exception::StoreFault)|
+        Trap::Exception(Exception::StoreFault) |
         Trap::Exception(Exception::StorePageFault) => {
             println!("[kernel] PageFault in application, bad addr = {:#x}, bad instruction = {:#x}, core dumped.", stval, cx.sepc);
-            // println!("[kernel] PageFault in application, core dumped.");
-            // run_next_app();
             exit_current_and_run_next();
         }
         Trap::Exception(Exception::IllegalInstruction) => {
             println!("[kernel] IllegalInstruction in application, core dumped.");
-            // run_next_app();
             exit_current_and_run_next();
         }
         Trap::Interrupt(Interrupt::SupervisorTimer) => {
@@ -64,12 +71,47 @@ pub fn trap_handler(cx: &mut TrapContext) -> &mut TrapContext {
             suspend_current_and_run_next();
         }
         _ => {
-            panic!(
-                "Unsupported trap {:?}, stval = {:#x}!",
-                scause.cause(),
-                stval
-            );
+            panic!("Unsupported trap {:?}, stval = {:#x}!", scause.cause(), stval);
         }
     }
-    cx
+    trap_return();
+}
+
+#[unsafe(no_mangle)]
+pub fn trap_return() -> ! {
+    set_user_trap_entry();
+    let trap_cx_ptr = TRAP_CONTEXT;
+    let user_satp = current_user_token();
+    unsafe extern "C" {
+        fn __alltraps();
+        fn __restore();
+    }
+    let restore_va = __restore as *const () as usize - __alltraps as *const () as usize + TRAMPOLINE;
+    unsafe {
+        asm!(
+            "fence.i",
+            "jr {restore_va}",
+            restore_va = in(reg) restore_va,
+            in("a0") trap_cx_ptr,
+            in("a1") user_satp,
+            options(noreturn)
+        );
+    }
+}
+
+unsafe extern "C" {
+    fn trap_from_kernel();
+}
+
+global_asm!(r#"
+    .section .text
+    .globl trap_from_kernel
+    .align 2
+trap_from_kernel:
+    j trap_from_kernel_panic
+"#);
+
+#[unsafe(no_mangle)]
+pub fn trap_from_kernel_panic() -> ! {
+    panic!("a trap from kernel!");
 }

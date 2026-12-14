@@ -45,7 +45,6 @@ pub fn rust_main() -> ! {
     trap::init();
     trap::enable_timer_interrupt();
     timer::set_next_trigger();
-    loader::load_apps();
     task::run_first_task();
     panic!("Unreachable in rust_main!");
 }

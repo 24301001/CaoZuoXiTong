@@ -34,7 +34,7 @@ fn insert_app_data() -> Result<()> {
         println!("app_{i}: {name}");
         writeln!(
             file,
-            "\n.section .data\n.global app_{i}_start\n.global app_{i}_end\napp_{i}_start:\n    .incbin \"{TARGET_PATH}{name}.bin\"\napp_{i}_end:"
+            "\n.section .data\n.global app_{i}_start\n.global app_{i}_end\napp_{i}_start:\n    .incbin \"{TARGET_PATH}{name}\"\napp_{i}_end:"
         )?;
     }
     Ok(())
