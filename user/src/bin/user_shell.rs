@@ -10,6 +10,8 @@ const LF: u8 = 0x0au8;
 const CR: u8 = 0x0du8;
 const DL: u8 = 0x7fu8;
 const BS: u8 = 0x08u8;
+// 限制单行输入长度，避免长按按键时 line 无限增长耗尽 16KB 用户堆
+const MAX_LINE_LEN: usize = 256;
 
 use alloc::string::String;
 use user_lib::{fork, exec, waitpid};
@@ -54,8 +56,10 @@ pub fn main() -> i32 {
                 }
             }
             _ => {
-                print!("{}", c as char);
-                line.push(c as char);
+                if line.len() < MAX_LINE_LEN {
+                    print!("{}", c as char);
+                    line.push(c as char);
+                }
             }
         }
     }

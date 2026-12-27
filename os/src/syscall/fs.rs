@@ -12,7 +12,9 @@ pub fn sys_read(fd: usize, buf: *const u8, len: usize) -> isize {
             let mut c: usize;
             loop {
                 c = console_getchar();
-                if c == 0 {
+                // OpenSBI 无输入时返回 0；RustSBI 无输入时返回 -1（usize::MAX）。
+                // 只要不是合法字节（> 255）就当作“没有输入”，兼容两种 SBI。
+                if c == 0 || c > 255 {
                     suspend_current_and_run_next();
                     continue;
                 } else {
